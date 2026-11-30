@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# lcd-lab launcher: uses pi-stomp's Python (it has pygame, numpy and the LCD libraries).
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+PY=/opt/pistomp/venvs/pi-stomp/bin/python
+[[ -x "${PY}" ]] || PY=python3
+export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy PYGAME_HIDE_SUPPORT_PROMPT=1
+export JACK_PROMISCUOUS_SERVER="${JACK_PROMISCUOUS_SERVER:-jack}"
+exec "${PY}" "${HERE}/lcd_lab.py" "$@"
