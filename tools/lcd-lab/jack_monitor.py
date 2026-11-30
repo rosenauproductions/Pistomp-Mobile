@@ -3,7 +3,10 @@
 Opens a passive JACK client that:
 - counts xruns (JACK's xrun callback),
 - samples JACK's DSP load,
-- records the hardware inputs (system:capture_1/2) for noise analysis.
+- records the hardware inputs (system:capture_1/2) and the pedalboard's
+  output as sent to the DAC (mod-monitor:out_1/2) for noise analysis. The
+  output shows any interference picked up at the input *after* the
+  pedalboard's gain, which is what you hear with a high-gain board.
 
 It runs in a separate process from the renderer on purpose: the JACK process
 callback needs the Python GIL, and a renderer busy in Python could otherwise
@@ -28,7 +31,8 @@ ProcessCB = ctypes.CFUNCTYPE(ctypes.c_int, nframes_t, ctypes.c_void_p)
 XrunCB = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p)
 JackPortIsInput = 0x1
 JackNoStartServer = 0x01
-CAPTURE_PORTS = ("system:capture_1", "system:capture_2")
+CAPTURE_PORTS = ("system:capture_1", "system:capture_2", "mod-monitor:out_1", "mod-monitor:out_2")
+LABELS = {"system:capture_1": "in1", "system:capture_2": "in2", "mod-monitor:out_1": "out1", "mod-monitor:out_2": "out2"}
 
 
 def _jack():
@@ -119,7 +123,7 @@ def _run(seconds: float, out_path: str, result: dict) -> dict:
     state = {"pos": 0, "rec": False, "xruns": 0}
 
     ports = []
-    for name in (b"in_1", b"in_2"):
+    for name in (b"in_1", b"in_2", b"out_1", b"out_2"):
         p = jack.jack_port_register(client, name, b"32 bit float mono audio", JackPortIsInput, 0)
         ports.append(p)
 
@@ -177,7 +181,7 @@ def _run(seconds: float, out_path: str, result: dict) -> dict:
             "dsp_load_avg": round(sum(loads) / len(loads), 1) if loads else None,
             "dsp_load_max": round(max(loads), 1) if loads else None,
             "seconds_recorded": round(n / sr, 2),
-            "inputs": {src: analyse(bufs[i][:n], sr) for i, src in enumerate(CAPTURE_PORTS) if src in connected},
+            "inputs": {LABELS[src]: analyse(bufs[i][:n], sr) for i, src in enumerate(CAPTURE_PORTS) if src in connected},
         }
     )
     return result

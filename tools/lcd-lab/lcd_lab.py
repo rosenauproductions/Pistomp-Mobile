@@ -268,38 +268,38 @@ def pick_pack_for_current_board(data: dict) -> str:
 
 
 def run_frames(renderer, seconds, fps, push, audio_fn, data_fn, static=False):
-    """Render (and push) frames for `seconds`. Returns timing lists."""
+    """Render (and push) frames for `seconds`, or until Ctrl-C. Returns timings."""
     render_ms, push_ms, px = [], [], []
     frames = 0
     period = 1.0 / fps if fps else 0.1
     t_start = time.monotonic()
-    next_t = t_start
-    last = t_start
-    while True:
-        now = time.monotonic()
-        if now - t_start >= seconds:
-            break
-        if static and frames > 0:
-            time.sleep(min(0.2, seconds - (now - t_start)))
-            continue
-        t = now - t_start
-        dt = now - last
-        last = now
-        st = renderer.frame({"t": t, "audio": audio_fn(t, dt), "data": data_fn()})
-        render_ms.append(st.render_ms)
-        px.append(st.dirty_px)
-        if push is not None:
-            p0 = time.perf_counter()
-            for r in st.dirty:
-                push(r)
-            push_ms.append((time.perf_counter() - p0) * 1000)
-        frames += 1
-        next_t += period
-        sleep = next_t - time.monotonic()
-        if sleep > 0:
-            time.sleep(sleep)
-        else:
-            next_t = time.monotonic()  # running late: don't try to catch up
+    next_t = last = t_start
+    try:
+        while True:
+            now = time.monotonic()
+            if now - t_start >= seconds:
+                break
+            if static and frames > 0:
+                time.sleep(max(0.0, min(0.2, seconds - (now - t_start))))
+                continue
+            t, dt, last = now - t_start, now - last, now
+            st = renderer.frame({"t": t, "audio": audio_fn(t, dt), "data": data_fn()})
+            render_ms.append(st.render_ms)
+            px.append(st.dirty_px)
+            if push is not None:
+                p0 = time.perf_counter()
+                for r in st.dirty:
+                    push(r)
+                push_ms.append((time.perf_counter() - p0) * 1000)
+            frames += 1
+            next_t += period
+            sleep = next_t - time.monotonic()
+            if sleep > 0:
+                time.sleep(sleep)
+            else:
+                next_t = time.monotonic()  # running late: don't try to catch up
+    except KeyboardInterrupt:
+        pass  # Ctrl-C ends the run; still report what was measured
     elapsed = time.monotonic() - t_start
     return {"frames": frames, "fps_actual": round(frames / elapsed, 1) if elapsed else 0, "render_ms": render_ms, "push_ms": push_ms, "px": px}
 
@@ -325,9 +325,15 @@ def cmd_show(args) -> None:
         def audio_fn(t, dt):
             return simulated_audio(t) if args.audio == "sim" else live.audio(dt)
 
-        log(f"Showing '{pack['name']}' at {fps} fps ({'simulated' if args.audio == 'sim' else 'live'} audio). Ctrl-C to stop.")
-        res = run_frames(renderer, args.seconds or 1e9, fps, push, audio_fn, live.refresh)
-        log(f"{res['frames']} frames, {res['fps_actual']} fps, render p50 {pct(res['render_ms'], .5)} ms, SPI p50 {pct(res['push_ms'], .5)} ms")
+        mode = "static (one frame, then nothing)" if args.static else f"{fps} fps"
+        log(f"Showing '{pack['name']}' — {mode}, {'simulated' if args.audio == 'sim' else 'live'} audio. Ctrl-C to stop.")
+        res = run_frames(renderer, args.seconds or 1e9, fps, push, audio_fn, live.refresh, static=args.static)
+        log(
+            f"\n{res['frames']} frames, {res['fps_actual']} fps actual, render p50/p95 "
+            f"{pct(res['render_ms'], .5)}/{pct(res['render_ms'], .95)} ms, SPI p50/p95 "
+            f"{pct(res['push_ms'], .5)}/{pct(res['push_ms'], .95)} ms, "
+            f"{int(statistics.mean(res['px'])) if res['px'] else 0} px/frame"
+        )
     except KeyboardInterrupt:
         log("\nStopped.")
     finally:
@@ -451,11 +457,10 @@ def cmd_bench(args) -> None:
                 "xruns": audio.get("xruns"),
                 "temp_c": cpu_temp() or temp0,
             }
-            for port, a in (audio.get("inputs") or {}).items():
-                ch = port.split("_")[-1]
-                row[f"in{ch}_rms_dbfs"] = a.get("rms_dbfs")
-                row[f"in{ch}_peak_dbfs"] = a.get("peak_dbfs")
-                row[f"in{ch}_tones"] = ", ".join(f"{t['hz']:.0f} Hz {t['dbfs']}" for t in a.get("tones", [])[:3])
+            for label, a in (audio.get("inputs") or {}).items():  # in1, in2, out1, out2
+                row[f"{label}_rms_dbfs"] = a.get("rms_dbfs")
+                row[f"{label}_peak_dbfs"] = a.get("peak_dbfs")
+                row[f"{label}_tones"] = ", ".join(f"{t['hz']:.0f} Hz {t['dbfs']}" for t in a.get("tones", [])[:3])
             if not audio.get("available"):
                 row["audio_note"] = audio.get("error")
             rows.append(row)
@@ -483,7 +488,9 @@ def summarise_row(r: dict) -> str:
     if r.get("xruns") is not None:
         bits.append(f"xruns {r['xruns']}")
     if r.get("in1_rms_dbfs") is not None:
-        bits.append(f"noise {r['in1_rms_dbfs']}/{r.get('in2_rms_dbfs')} dBFS")
+        bits.append(f"in noise {r['in1_rms_dbfs']}/{r.get('in2_rms_dbfs')} dBFS")
+    if r.get("out1_rms_dbfs") is not None:
+        bits.append(f"out noise {r['out1_rms_dbfs']}/{r.get('out2_rms_dbfs')} dBFS")
     return ", ".join(bits) or (r.get("audio_note") or "")
 
 
@@ -521,16 +528,19 @@ def write_reports(rows: list[dict], out_dir: str, args, secs: float) -> None:
         f"{len(rows)} scenarios × {secs}s. Throttled flags: {meta['throttled'] or 'n/a'}. "
         f"Noise Δ is vs “{ref['scenario']}”." if ref else "",
         "",
-        "| Scenario | fps | render ms p50/p95 | SPI ms p50/p95 | px/frame | lab CPU % | mod-host CPU % | system CPU % | DSP load avg/max % | xruns | input noise L / R dBFS | strongest tones (in 1) |",
-        "|---|---|---|---|---|---|---|---|---|---|---|---|",
+        "| Scenario | fps | render ms p50/p95 | SPI ms p50/p95 | px/frame | lab CPU % | mod-host CPU % | system CPU % | DSP load avg/max % | xruns | input noise L / R dBFS | output noise L / R dBFS | strongest tones (out 1) |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in rows:
         fps = f"{r['fps_actual']}/{r['fps_target']}" if r.get("fps_target") else ("1 frame" if r["mode"] == "static" else "—")
-        noise = (
-            f"{cell(r.get('in1_rms_dbfs'))}{delta(r, 'in1_rms_dbfs')} / {cell(r.get('in2_rms_dbfs'))}{delta(r, 'in2_rms_dbfs')}"
-            if r.get("in1_rms_dbfs") is not None
-            else "—"
-        )
+        def noise(prefix):
+            if r.get(f"{prefix}1_rms_dbfs") is None:
+                return "—"
+            return (
+                f"{cell(r.get(f'{prefix}1_rms_dbfs'))}{delta(r, f'{prefix}1_rms_dbfs')} / "
+                f"{cell(r.get(f'{prefix}2_rms_dbfs'))}{delta(r, f'{prefix}2_rms_dbfs')}"
+            )
+
         lines.append(
             "| "
             + " | ".join(
@@ -545,8 +555,9 @@ def write_reports(rows: list[dict], out_dir: str, args, secs: float) -> None:
                     cell(r.get("cpu_system")),
                     f"{cell(r.get('dsp_load_avg'))}/{cell(r.get('dsp_load_max'))}",
                     cell(r.get("xruns")),
-                    noise,
-                    cell(r.get("in1_tones")),
+                    noise("in"),
+                    noise("out"),
+                    cell(r.get("out1_tones") or r.get("in1_tones")),
                 ]
             )
             + " |"
@@ -576,6 +587,7 @@ def main() -> None:
     s.add_argument("--fps", type=int, default=None)
     s.add_argument("--audio", choices=["live", "sim"], default="live")
     s.add_argument("--full", action="store_true", help="push full frames instead of changed regions")
+    s.add_argument("--static", action="store_true", help="draw one frame and stop updating (static screen)")
     common(s)
     s.set_defaults(func=cmd_show)
 
