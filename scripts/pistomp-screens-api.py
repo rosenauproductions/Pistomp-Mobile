@@ -192,6 +192,8 @@ def validate_pack(raw: Any, raw_chars: int | None = None) -> list[str]:
     for k in ("author", "description", "license"):
         if k in raw and raw[k] is not None and (not isinstance(raw[k], str) or len(raw[k]) > 280):
             errs.append(f"{k} must be text up to 280 characters")
+    if "motion" in raw and raw["motion"] not in ("static", "animated"):
+        errs.append('motion must be "static" or "animated"')
     if "fps" in raw and (not _num(raw["fps"]) or not 5 <= raw["fps"] <= 30):
         errs.append("fps must be 5–30")
     if not _color(raw.get("background")):

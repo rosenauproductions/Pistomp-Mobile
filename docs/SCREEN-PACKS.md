@@ -19,6 +19,7 @@ One JSON document, `<id>.pspack.json`, max ~4 MB. Images are embedded as data UR
   "id": "chrono-core",
   "name": "Chrono Core",
   "author": "…", "description": "…", "license": "MIT",
+  "motion": "animated",
   "fps": 20,
   "background": "#0e1014",
   "layers": [ … ],
@@ -31,10 +32,20 @@ One JSON document, `<id>.pspack.json`, max ~4 MB. Images are embedded as data UR
 |---|---|
 | `id` | `^[a-z0-9][a-z0-9-]{0,39}$`, matches the file name |
 | `name` | 1–60 chars |
-| `fps` | 5–30, frame cap on the pedal (default 15) |
+| `motion` | `static` (default) or `animated` — see below |
+| `fps` | 5–30, frame cap on the pedal when animated (default 15) |
 | colours | `#rgb`, `#rrggbb` or `#rrggbbaa` only |
 | `assets` | ≤ 16, keys `^[A-Za-z0-9_.-]{1,40}$`, values `data:image/(png\|jpeg\|gif);base64,…`, ≤ 1.5 M chars each |
 | `layers` | ≤ 64, drawn first → last (last is on top) |
+
+## Static vs animated
+
+Every LCD update is audible as a faint tick on high-gain pedalboards (SPI traffic coupling into the audio; pi-Stomp's own UI does the same). Measured on a Pi 5 with a high-gain board: a static screen adds +0.1 dB of output noise; animation adds +3.4 dB (a small meter at 12 fps) to +7.9 dB (Chrono Core at 30 fps). Rendering without sending costs nothing — it's the SPI traffic. Details: `tools/lcd-lab/README.md`.
+
+- **`static` (default):** draw at t = 0 with silent audio when the screen is shown, and again only when the pedalboard, snapshot or footswitch states change. `animate`, `bind`, `arcs` and `{in%}`/`{out%}` don't move.
+- **`animated`:** redraw at `fps`, pushing only the regions that changed. The editor shows a high-gain warning when this is chosen.
+
+A background image is just an `image` layer at 0,0 320×240 at the bottom of the stack; the editor's *Background image* picker crops any photo to fit and stores it as a JPEG.
 
 ## Layers
 
@@ -80,7 +91,7 @@ Sources, all 0–1: `in` (input peak), `out` (output peak), `onset` (pick attack
 
 ## Rendering rules for the LCD (Phase 2)
 
-- Clear to `background`, draw visible layers in order. Respect `fps`.
+- Clear to `background`, draw visible layers in order. Static packs: draw once per board/snapshot/footswitch change. Animated packs: respect `fps`.
 - Push only changed regions over SPI (the tuner already does this), and offer a "quiet mode" that freezes animation — LCD redraws are audible at high gain.
 - Arc bolts: random angle, 7-point jagged polyline from `r0` to `r1`, life 0.18 s, ≤ 24 alive.
 - Footswitches: real footswitch names and states; on = tinted fill + outline in `onColor`.

@@ -137,11 +137,13 @@ class ScreensApiTest(unittest.TestCase):
         bad = minimal_pack("bad")
         bad["layers"][1]["color"] = "orange"
         bad["layers"][0]["kind"] = "script"
+        bad["motion"] = "wobbly"
         code, body = self.req("POST", "/packs/bad", bad)
         self.assertEqual(code, 422)
         joined = " ".join(body["errors"])
         self.assertIn("unknown kind", joined)
         self.assertIn("colour", joined)
+        self.assertIn("motion", joined)
 
     def test_rejects_id_mismatch(self):
         code, body = self.req("POST", "/packs/other", minimal_pack("mine"))

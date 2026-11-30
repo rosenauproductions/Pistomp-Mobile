@@ -1763,3 +1763,13 @@ input {
   overflow-wrap: anywhere;
   font-size: 0.85rem;
 }
+
+.screens-warning {
+  margin-top: 0.4rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, #f0b429 55%, var(--border));
+  background: color-mix(in srgb, #f0b429 10%, var(--surface));
+  font-size: 0.82rem;
+  line-height: 1.35;
+}

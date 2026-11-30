@@ -77,7 +77,7 @@ export function blankPack(existingIds: string[]): ScreenPack {
     version: PACK_VERSION,
     id: uniqueId("my-screen", existingIds),
     name: "My screen",
-    fps: 15,
+    motion: "static",
     background: "#000000",
     layers: [
       { id: "title", label: "Pedalboard name", kind: "text", x: 160, y: 20, text: "{pedalboard}", size: 22, color: "#ffffff", align: "center", bold: true },

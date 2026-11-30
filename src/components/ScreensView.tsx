@@ -14,7 +14,16 @@ import {
   type Assignments,
   type PackSummary,
 } from "../screens/store";
-import { LAYER_KINDS, type FootswitchState, type Layer, type LayerKind, type ScreenPack } from "../screens/types";
+import {
+  LAYER_KINDS,
+  SCREEN_H,
+  SCREEN_W,
+  isAnimated,
+  type FootswitchState,
+  type Layer,
+  type LayerKind,
+  type ScreenPack,
+} from "../screens/types";
 import { LIMITS, parsePackText, validatePack } from "../screens/validate";
 import { LayerEditor } from "./LayerEditor";
 import { ScreenPreview, type PreviewAudio } from "./ScreenPreview";
@@ -50,6 +59,27 @@ function download(name: string, text: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
+/** Any photo → a 320×240 JPEG, cropped to fill the screen (keeps packs small). */
+async function fitToScreen(file: File): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = SCREEN_W;
+    canvas.height = SCREEN_H;
+    const ctx = canvas.getContext("2d")!;
+    const s = Math.max(SCREEN_W / img.naturalWidth, SCREEN_H / img.naturalHeight);
+    const w = img.naturalWidth * s;
+    const h = img.naturalHeight * s;
+    ctx.drawImage(img, (SCREEN_W - w) / 2, (SCREEN_H - h) / 2, w, h);
+    return canvas.toDataURL("image/jpeg", 0.88);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
@@ -83,6 +113,7 @@ export function ScreensView({
   const [addKind, setAddKind] = useState<LayerKind>("text");
   const importRef = useRef<HTMLInputElement>(null);
   const assetRef = useRef<HTMLInputElement>(null);
+  const bgRef = useRef<HTMLInputElement>(null);
 
   const allIds = useMemo(() => packs.map((p) => p.id), [packs]);
   const builtin = pack ? isBuiltinPack(pack.id) : false;
@@ -257,6 +288,45 @@ export function ScreensView({
     update({ ...pack, assets });
   };
 
+  /** Make `key` the full-screen bottom layer (reusing an existing background layer). */
+  const withBackground = (p: ScreenPack, key: string): ScreenPack => {
+    const existing = p.layers.find((l) => l.kind === "image" && l.id.startsWith("background"));
+    if (existing) {
+      return { ...p, layers: p.layers.map((l) => (l === existing ? { ...l, asset: key } : l)) };
+    }
+    const layer: Layer = {
+      id: uniqueId("background", p.layers.map((l) => l.id)),
+      label: "Background image",
+      kind: "image",
+      x: 0,
+      y: 0,
+      w: SCREEN_W,
+      h: SCREEN_H,
+      asset: key,
+    };
+    return { ...p, layers: [layer, ...p.layers] };
+  };
+
+  const onBackgroundFile = async (file: File | undefined) => {
+    if (!pack || !file) return;
+    if (!file.type.startsWith("image/")) {
+      setErrors(["Pick an image file."]);
+      return;
+    }
+    let dataUrl: string;
+    try {
+      dataUrl = await fitToScreen(file);
+    } catch {
+      setErrors([`Couldn't read ${file.name} as an image.`]);
+      return;
+    }
+    const assets = { ...(pack.assets ?? {}) };
+    const key = uniqueId("background", Object.keys(assets));
+    assets[key] = dataUrl;
+    update(withBackground({ ...pack, assets }, key));
+    flash("Background image set");
+  };
+
   const removeAsset = (key: string) => {
     if (!pack) return;
     if (pack.layers.some((l) => l.kind === "image" && l.asset === key)) {
@@ -410,6 +480,12 @@ export function ScreensView({
                 onMoveLayer={moveLayerTo}
               />
             </div>
+            {!isAnimated(lastValid) ? (
+              <p className="runtime-mode-hint">
+                <strong>Static screen</strong> — drawn when the pedalboard, snapshot or footswitches change, otherwise left
+                alone, so it adds no noise. Animation and audio links are ignored.
+              </p>
+            ) : (
             <div className="preview-controls">
               <button type="button" className="btn-ghost btn-small" onClick={() => setPlaying((p) => !p)}>
                 {playing ? "Pause" : "Play"}
@@ -435,6 +511,7 @@ export function ScreensView({
                 ))}
               </div>
             </div>
+            )}
             <p className="runtime-mode-hint">
               Shown at the pedal LCD's 320×240. Tap an element to select it, drag to move it.
               {builtin && " Built-in screens are read-only — edits save as a copy."}
@@ -501,7 +578,12 @@ export function ScreensView({
                   </button>
                 </div>
                 {layer ? (
-                  <LayerEditor layer={layer} assetKeys={Object.keys(current.assets ?? {})} onChange={updateLayer} />
+                  <LayerEditor
+                    layer={layer}
+                    assetKeys={Object.keys(current.assets ?? {})}
+                    animated={isAnimated(current)}
+                    onChange={updateLayer}
+                  />
                 ) : (
                   <p className="runtime-mode-hint">Select a layer to edit it. The top of the list is drawn on top.</p>
                 )}
@@ -536,21 +618,73 @@ export function ScreensView({
                   <label htmlFor="pack-desc">Description</label>
                   <input id="pack-desc" type="text" maxLength={280} value={current.description ?? ""} onChange={(e) => update({ ...current, description: e.target.value || undefined })} />
                 </div>
-                <div className="field">
-                  <label htmlFor="pack-fps">Frame rate on pedal (5–30)</label>
-                  <input id="pack-fps" type="number" min={5} max={30} value={current.fps ?? 15} onChange={(e) => update({ ...current, fps: Number(e.target.value) })} />
+                <div className="field field-wide">
+                  <label>On the pedal</label>
+                  <div className="seg" role="group" aria-label="Motion">
+                    <button
+                      type="button"
+                      className={`seg-btn ${!isAnimated(current) ? "active" : ""}`}
+                      aria-pressed={!isAnimated(current)}
+                      onClick={() => update({ ...current, motion: "static" })}
+                    >
+                      Static (recommended)
+                    </button>
+                    <button
+                      type="button"
+                      className={`seg-btn ${isAnimated(current) ? "active" : ""}`}
+                      aria-pressed={isAnimated(current)}
+                      onClick={() => update({ ...current, motion: "animated", fps: current.fps ?? 15 })}
+                    >
+                      Animated
+                    </button>
+                  </div>
+                  {isAnimated(current) ? (
+                    <div className="screens-warning" role="note">
+                      <strong>Audible on high-gain pedalboards.</strong> Every LCD update makes a faint tick that high
+                      gain amplifies; animation turns it into a buzz at roughly the frame rate. Fine for synths, clean
+                      tones, practice or between songs.
+                    </div>
+                  ) : (
+                    <p className="runtime-mode-hint">Drawn once per pedalboard, snapshot or footswitch change — no extra noise.</p>
+                  )}
                 </div>
+                {isAnimated(current) && (
+                  <div className="field">
+                    <label htmlFor="pack-fps">Frame rate on pedal (5–30)</label>
+                    <input id="pack-fps" type="number" min={5} max={30} value={current.fps ?? 15} onChange={(e) => update({ ...current, fps: Number(e.target.value) })} />
+                  </div>
+                )}
                 <div className="field">
-                  <label htmlFor="pack-bg">Background</label>
+                  <label htmlFor="pack-bg">Background colour</label>
                   <input id="pack-bg" type="color" value={toPickerHex(current.background)} onChange={(e) => update({ ...current, background: e.target.value })} />
                 </div>
                 <div className="field field-wide">
-                  <label>Images</label>
+                  <label>Background image</label>
+                  <button type="button" className="btn-ghost btn-small" disabled={Object.keys(current.assets ?? {}).length >= LIMITS.maxAssets} onClick={() => bgRef.current?.click()}>
+                    {current.layers.some((l) => l.kind === "image" && l.id.startsWith("background")) ? "Replace background image…" : "Choose background image…"}
+                  </button>
+                  <p className="runtime-mode-hint">Any photo works — it's cropped to fill 320×240.</p>
+                  <input
+                    ref={bgRef}
+                    type="file"
+                    accept="image/*"
+                    hidden
+                    onChange={(e) => {
+                      void onBackgroundFile(e.target.files?.[0]);
+                      e.target.value = "";
+                    }}
+                  />
+                </div>
+                <div className="field field-wide">
+                  <label>All images in this screen</label>
                   <ul className="asset-list">
                     {Object.entries(current.assets ?? {}).map(([k, src]) => (
                       <li key={k}>
                         <img src={src} alt="" />
                         <span>{k}</span>
+                        <button type="button" className="btn-ghost btn-small" onClick={() => update(withBackground(current, k))}>
+                          Use as background
+                        </button>
                         <button type="button" className="icon-btn" aria-label={`Remove ${k}`} onClick={() => removeAsset(k)}>
                           ✕
                         </button>

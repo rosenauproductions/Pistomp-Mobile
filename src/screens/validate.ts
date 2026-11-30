@@ -208,6 +208,9 @@ export function validatePack(raw: unknown, rawChars?: number): ValidationResult 
       errs.push(`${k} must be text up to 280 characters`);
     }
   }
+  if (raw.motion !== undefined && raw.motion !== "static" && raw.motion !== "animated") {
+    errs.push('motion must be "static" or "animated"');
+  }
   if (raw.fps !== undefined && (!finite(raw.fps) || raw.fps < 5 || raw.fps > 30)) {
     errs.push("fps must be 5–30");
   }

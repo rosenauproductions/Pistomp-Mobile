@@ -8,7 +8,8 @@ Run it **on the Pi**, as the `pistomp` user (not root):
 cd ~/Pistomp-Mobile/tools/lcd-lab
 ./lcdlab show                 # this pedalboard's screen, live audio, until Ctrl-C
 ./lcdlab show chrono-core     # a specific pack (id or path to a .pspack.json)
-./lcdlab show chrono-core --static   # draw once, then nothing (like a static screen)
+./lcdlab show backdrop               # static packs draw once (redraw on board/snapshot change)
+./lcdlab show backdrop --animate     # force animation, e.g. to hear the difference
 ./lcdlab bench                # standard scenarios, ~2.5 minutes, prints a report
 ./lcdlab bench --quick        # 8 s per scenario
 ./lcdlab bench --pack my-screen   # also measure your own pack at 10/20/30 fps
@@ -58,8 +59,24 @@ Compare each scenario's noise with "LCD idle, UI paused": a rise of more than ab
 - **lab CPU %**: cost of the renderer itself (100% = one core).
 - **SPI ms**: time per frame on the bus. Fewer pixels per frame means less SPI time and, likely, less noise.
 
-## Findings so far (Pi 5, high-gain pedalboard, 2026-11-30)
+## Findings (Chris's Pi 5, high-gain pedalboard, 2026-11-30)
 
-- Every LCD update is audible as a tick on a high-gain board — including pi-Stomp's own UI (each click of the menu dial ticks the same way).
-- 5 fps: 3–4 ticks per second. 30 fps: a buzz around 20 Hz. Full frames at 30 fps: similar, lower tone (each push takes longer).
-- So the noise is per SPI transfer, not specific to this renderer. Static screens cost nothing; continuous animation is audible at high gain.
+By ear: every LCD update ticks on a high-gain board, including pi-Stomp's own UI (each menu-dial click). 5 fps = 3–4 ticks/s, 30 fps = a ~20 Hz buzz.
+
+Measured (`./lcdlab bench`, 15 s per scenario, guitar unplugged). Output noise is after the pedalboard's gain; Δ vs the idle LCD (−52.9 dBFS):
+
+| Scenario | SPI per frame | Output noise Δ | Input 1 Δ | xruns | lcd-lab CPU |
+|---|---|---|---|---|---|
+| Static screen (one full push) | 25.5 ms once | +0.1 dB | +0.1 dB | 0 | 0.2% |
+| Big Board meter, 12 fps (4.3k px) | 1.7 ms | +3.4 dB | +1.0 dB | 0 | 0.9% |
+| Chrono Core 10 fps (32k px) | 11.4 ms | +4.0 dB | +4.2 dB | 0 | 5.7% |
+| Chrono Core 20 fps | 11.4 ms | +6.4 dB | +6.0 dB | 0 | 10.3% |
+| Chrono Core 30 fps | 11.4 ms | +7.9 dB | +6.9 dB | 0 | 16.4% |
+| Chrono Core 20 fps, full frames | 25.3 ms | +7.0 dB | +7.4 dB | 0 | 9.7% |
+| Chrono Core 30 fps, rendered but **not sent** | — | +0.1 dB | +0.0 dB | 0 | 13.8% |
+
+- **The noise is the SPI traffic, not the CPU.** Rendering at 30 fps without sending costs nothing in noise.
+- **Static is free** (+0.1 dB, within measurement noise).
+- **How often you update matters more than how much.** A tiny meter at 12 fps adds +3.4 dB, close to Chrono Core's 32k pixels at 10 fps (+4.0 dB); full frames add only a little over partial ones.
+- Input 1 picks up more than input 2 (+6.9 vs +3.3 dB at 30 fps): the coupling is board-level.
+- No xruns anywhere; JACK DSP load rose by at most ~1%.

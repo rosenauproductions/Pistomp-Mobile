@@ -6,6 +6,7 @@
   "author": "Pistomp-Mobile",
   "description": "Retro-futuristic time-machine reactor. The core swells with your input, the ring spins faster as you dig in, and arcs fire on every pick attack.",
   "license": "MIT",
+  "motion": "animated",
   "fps": 20,
   "background": "#0e1014",
   "style": {

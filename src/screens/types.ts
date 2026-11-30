@@ -177,7 +177,14 @@ export interface ScreenPack {
   author?: string;
   description?: string;
   license?: string;
-  /** Frame cap on the pedal (5–30). */
+  /**
+   * "static" (default): drawn when the pedalboard, snapshot or footswitches
+   * change, and otherwise left alone — no extra LCD noise. "animated": redrawn
+   * at `fps`; every LCD update is a faint tick on high-gain pedalboards, so
+   * continuous animation becomes an audible buzz there.
+   */
+  motion?: "static" | "animated";
+  /** Frame cap on the pedal when animated (5–30). */
   fps?: number;
   background: string;
   layers: Layer[];
@@ -206,6 +213,10 @@ export interface RenderEnv {
 
 /** Tokens available in text layers. */
 export const TEXT_TOKENS = ["{pedalboard}", "{snapshot}", "{bpm}", "{in%}", "{out%}"] as const;
+
+export function isAnimated(pack: Pick<ScreenPack, "motion">): boolean {
+  return pack.motion === "animated";
+}
 
 export const LAYER_KINDS: LayerKind[] = [
   "rect",

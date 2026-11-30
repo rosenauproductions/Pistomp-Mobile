@@ -2,7 +2,7 @@ import { useEffect, useRef, type PointerEvent } from "react";
 import { useVuLevels } from "../hooks/useVuLevels";
 import { layerBounds, hitTest } from "../screens/geometry";
 import { ScreenRenderer, simulatedAudio } from "../screens/render";
-import { SCREEN_H, SCREEN_W, type FootswitchState, type Layer, type ScreenPack } from "../screens/types";
+import { SCREEN_H, SCREEN_W, isAnimated, type FootswitchState, type Layer, type ScreenPack } from "../screens/types";
 
 export type PreviewAudio = "sim" | "live" | "silent";
 
@@ -59,14 +59,19 @@ export function ScreenPreview({
       const p = latest.current;
       const dtWall = Math.min(0.1, (now - lastWall) / 1000);
       lastWall = now;
-      if (p.playing) t += dtWall;
-      const fps = Math.min(30, Math.max(5, p.pack.fps ?? 15));
+      const animated = isAnimated(p.pack);
+      if (p.playing && animated) t += dtWall;
+      // Static screens: a still at t = 0, redrawn a few times a second so edits show.
+      const fps = animated ? Math.min(30, Math.max(5, p.pack.fps ?? 15)) : 8;
       // Throttle to the pack's fps so the preview matches the pedal's pacing.
-      if (p.playing && now - lastDraw < 1000 / fps - 2) return;
+      if ((p.playing || !animated) && now - lastDraw < 1000 / fps - 2) return;
       lastDraw = now;
 
       let a = { in: 0, out: 0, onset: 0 };
-      if (p.audio === "sim") a = simulatedAudio(t);
+      if (!animated) {
+        t = 0;
+        rendererRef.current!.reset();
+      } else if (p.audio === "sim") a = simulatedAudio(t);
       else if (p.audio === "live") {
         const lin = Math.max(p.live.inL, p.live.inR);
         const lout = Math.max(p.live.outL, p.live.outR);

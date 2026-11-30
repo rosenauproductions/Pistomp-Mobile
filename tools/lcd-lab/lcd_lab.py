@@ -274,16 +274,24 @@ def run_frames(renderer, seconds, fps, push, audio_fn, data_fn, static=False):
     period = 1.0 / fps if fps else 0.1
     t_start = time.monotonic()
     next_t = last = t_start
+    last_data = None
     try:
         while True:
             now = time.monotonic()
             if now - t_start >= seconds:
                 break
-            if static and frames > 0:
+            data = data_fn()
+            if static and frames > 0 and repr(data) == last_data:
+                # Static screen: only redraw when the pedalboard/snapshot/footswitches change.
                 time.sleep(max(0.0, min(0.2, seconds - (now - t_start))))
                 continue
+            last_data = repr(data)
             t, dt, last = now - t_start, now - last, now
-            st = renderer.frame({"t": t, "audio": audio_fn(t, dt), "data": data_fn()})
+            if static:
+                t, audio = 0.0, {"in": 0.0, "out": 0.0, "onset": 0.0}
+            else:
+                audio = audio_fn(t, dt)
+            st = renderer.frame({"t": t, "audio": audio, "data": data})
             render_ms.append(st.render_ms)
             px.append(st.dirty_px)
             if push is not None:
@@ -314,6 +322,8 @@ def cmd_show(args) -> None:
     data = live.refresh()
     pack = load_pack(args.pack or pick_pack_for_current_board(data))
     fps = args.fps or min(30, max(5, pack.get("fps", 15)))
+    # Packs are static unless they say "motion": "animated" (or you force it).
+    static = args.static or (pack.get("motion") != "animated" and not args.animate and args.fps is None)
     renderer = ScreenRenderer(pack, dirty=not args.full)
     try:
         ui.stop()
@@ -325,9 +335,9 @@ def cmd_show(args) -> None:
         def audio_fn(t, dt):
             return simulated_audio(t) if args.audio == "sim" else live.audio(dt)
 
-        mode = "static (one frame, then nothing)" if args.static else f"{fps} fps"
+        mode = "static (redrawn only when the board/snapshot changes)" if static else f"{fps} fps"
         log(f"Showing '{pack['name']}' — {mode}, {'simulated' if args.audio == 'sim' else 'live'} audio. Ctrl-C to stop.")
-        res = run_frames(renderer, args.seconds or 1e9, fps, push, audio_fn, live.refresh, static=args.static)
+        res = run_frames(renderer, args.seconds or 1e9, fps, push, audio_fn, live.refresh, static=static)
         log(
             f"\n{res['frames']} frames, {res['fps_actual']} fps actual, render p50/p95 "
             f"{pct(res['render_ms'], .5)}/{pct(res['render_ms'], .95)} ms, SPI p50/p95 "
@@ -587,7 +597,8 @@ def main() -> None:
     s.add_argument("--fps", type=int, default=None)
     s.add_argument("--audio", choices=["live", "sim"], default="live")
     s.add_argument("--full", action="store_true", help="push full frames instead of changed regions")
-    s.add_argument("--static", action="store_true", help="draw one frame and stop updating (static screen)")
+    s.add_argument("--static", action="store_true", help="draw once; redraw only when the board/snapshot changes")
+    s.add_argument("--animate", action="store_true", help="animate a static pack anyway (at its fps or --fps)")
     common(s)
     s.set_defaults(func=cmd_show)
 

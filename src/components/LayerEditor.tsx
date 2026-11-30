@@ -137,6 +137,8 @@ function ColorInput({ value, onChange, label }: ColorInputProps) {
 interface Props {
   layer: Layer;
   assetKeys: string[];
+  /** Animation and audio links only apply to animated screens. */
+  animated: boolean;
   onChange: (layer: Layer) => void;
 }
 
@@ -149,7 +151,7 @@ const BIND_TARGET_LABELS: Record<Binding["target"], string> = {
   density: "Arc rate",
 };
 
-export function LayerEditor({ layer, assetKeys, onChange }: Props) {
+export function LayerEditor({ layer, assetKeys, animated, onChange }: Props) {
   const rec = layer as unknown as Record<string, unknown>;
 
   const set = (key: string, value: unknown) => {
@@ -285,6 +287,7 @@ export function LayerEditor({ layer, assetKeys, onChange }: Props) {
 
       <fieldset className="editor-group">
         <legend>Animation</legend>
+        {!animated && <p className="runtime-mode-hint">Only used when the screen is set to Animated (Screen tab).</p>}
         {anims.map((a, i) => (
           <div className="row-edit" key={i}>
             <select
@@ -328,6 +331,7 @@ export function LayerEditor({ layer, assetKeys, onChange }: Props) {
 
       <fieldset className="editor-group">
         <legend>Reacts to audio</legend>
+        {!animated && <p className="runtime-mode-hint">Only used when the screen is set to Animated (Screen tab).</p>}
         {binds.map((b, i) => (
           <div className="row-edit" key={i}>
             <select

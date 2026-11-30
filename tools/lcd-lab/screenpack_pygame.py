@@ -455,7 +455,7 @@ class ScreenRenderer:
                     fw = img.get_width() // frames
                     idx = int(env["t"] * l.get("fps", 10)) % frames
                     img = img.subsurface((idx * fw, 0, fw, img.get_height()))
-                s = pygame.transform.smoothscale(img, (w, h))
+                s = img if img.get_size() == (w, h) else pygame.transform.smoothscale(img, (w, h))
             if rotation:
                 s = pygame.transform.rotate(s, -rotation)
             cx, cy = l["x"] + l["w"] / 2, l["y"] + l["h"] / 2
@@ -489,7 +489,11 @@ class ScreenRenderer:
         if uri:
             try:
                 raw = base64.b64decode(uri.split(",", 1)[1])
-                img = pygame.image.load(io.BytesIO(raw))
+                loaded = pygame.image.load(io.BytesIO(raw))
+                # Normalise palette/24-bit images to 32-bit RGBA (smoothscale needs it,
+                # and convert_alpha() would need a display we don't have).
+                img = pygame.Surface(loaded.get_size(), pygame.SRCALPHA)
+                img.blit(loaded, (0, 0))
             except Exception:
                 img = None
         self.images[key] = img
