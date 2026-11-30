@@ -37,24 +37,13 @@ def main() -> None:
         (stage / "DEBIAN").mkdir()
 
         shutil.copytree(repo / "dist", stage / "opt/pistomp-mobile/dist", dirs_exist_ok=True)
-        for name in (
-            "pistomp-audio-api.py",
-            "jack_vu_meter.py",
-            "pistomp-wifi-api.py",
-            "pistomp-screens-api.py",
-            "pistomp-poweroff.sh",
-        ):
+        for name in ("pistomp-audio-api.py", "pistomp-wifi-api.py", "pistomp-poweroff.sh"):
             src = repo / "scripts" / name
             if not src.is_file():
                 continue
             dst = stage / "opt/pistomp-mobile" / name
             shutil.copy2(src, dst)
             os.chmod(dst, 0o755)
-        builtin_dst = stage / "opt/pistomp-mobile/screens-builtin"
-        builtin_dst.mkdir(parents=True)
-        for pack in sorted((repo / "src/screens/builtin").glob("*.pspack.json")):
-            shutil.copy2(pack, builtin_dst / pack.name)
-            os.chmod(builtin_dst / pack.name, 0o644)
         for svc in (repo / "packaging/systemd").glob("*.service"):
             shutil.copy2(svc, stage / "lib/systemd/system" / svc.name)
         nginx = repo / "packaging/nginx/pistomp-mobile.conf"

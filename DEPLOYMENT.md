@@ -131,7 +131,6 @@ Force the old file-copy path (skip deb): `PISTOMP_MOBILE_FORCE_FILE_COPY=1 sudo 
 | **MOD-UI (already on Pi-Stomp)** | Runs on port **80** — pedalboards, effects, snapshots |
 | **pistomp-audio-api** (port 8766) | Hardware ALSA gain via `/pistomp/audio/` |
 | **pistomp-wifi-api** (port 8767) | Hotspot ↔ router toggle via `/pistomp/wifi/` (Settings → Admin) |
-| **pistomp-screens-api** (port 8768) | Custom LCD screen packs via `/pistomp/screens/` — stored in `/home/pistomp/data/screens/` ([docs/SCREEN-PACKS.md](./docs/SCREEN-PACKS.md)) |
 
 The phone talks only to the Pi. nginx forwards `/pedalboard/*`, `/effect/*`, `/snapshot/*`, and `/websocket` to MOD-UI on `127.0.0.1:80`, so the browser stays same-origin and nothing needs CORS hacks.
 

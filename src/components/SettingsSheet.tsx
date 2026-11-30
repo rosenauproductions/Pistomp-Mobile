@@ -46,7 +46,6 @@ interface Props {
   onReloadPedalboard: () => Promise<void>;
   onTest: () => void;
   onCollectQa: () => Promise<string>;
-  onOpenScreens: () => void;
   wifiStatus: WifiStatus | null;
 }
 
@@ -77,7 +76,6 @@ export function SettingsSheet({
   onReloadPedalboard,
   onTest,
   onCollectQa,
-  onOpenScreens,
   wifiStatus,
 }: Props) {
   const [value, setValue] = useState(host);
@@ -196,16 +194,6 @@ export function SettingsSheet({
           <p className="runtime-mode-hint">
             Portrait: normal layout. Landscape: wide layout, no CSS rotate. 90° / −90°: pedals spin
             in their slots only.
-          </p>
-        </div>
-
-        <div className="runtime-mode-block">
-          <span className="admin-subsection-label">Custom screens (beta)</span>
-          <button type="button" className="btn-ghost" onClick={onOpenScreens}>
-            Open screen editor
-          </button>
-          <p className="runtime-mode-hint">
-            Design animated, audio-reactive screens for the pedal's LCD; import and export screen packs.
           </p>
         </div>
 

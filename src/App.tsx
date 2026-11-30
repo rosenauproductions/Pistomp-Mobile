@@ -5,7 +5,6 @@ import { GlobalControls } from "./components/GlobalControls";
 import { Header } from "./components/Header";
 import { PedalboardSheet } from "./components/PedalboardSheet";
 import { SettingsSheet } from "./components/SettingsSheet";
-import { ScreensView } from "./components/ScreensView";
 import { SnapshotBar, snapshotCount } from "./components/SnapshotBar";
 import { ConnectionStatusBar } from "./components/ConnectionStatusBar";
 import { VuMeterStrip } from "./components/VuMeterStrip";
@@ -32,13 +31,11 @@ import {
   type VuStyle,
 } from "./lib/vuPrefs";
 import { pluginHasMidiAssignment } from "./lib/midiAssignment";
-import { isPiStompMode } from "./lib/runtimeMode";
 
 export default function App() {
   const stomp = useStomp();
   const [pedalboardsOpen, setPedalboardsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [screensOpen, setScreensOpen] = useState(false);
   const [effectSettingsInstance, setEffectSettingsInstance] = useState<string | null>(null);
   const [displayRotation, setDisplayRotationState] = useState<DisplayRotation>(() =>
     getDisplayRotation(),
@@ -225,24 +222,7 @@ export default function App() {
           onReloadPedalboard={stomp.reloadActivePedalboard}
           onTest={() => void stomp.connect()}
           onCollectQa={stomp.collectQa}
-          onOpenScreens={() => {
-            setSettingsOpen(false);
-            setScreensOpen(true);
-          }}
           wifiStatus={stomp.wifiStatus}
-        />
-
-        <ScreensView
-          open={screensOpen}
-          onClose={() => setScreensOpen(false)}
-          pedalboard={stomp.board.title}
-          pedalboardBundle={stomp.activeBundle ?? null}
-          snapshot={(stomp.activeSnapshot != null && stomp.snapshots[stomp.activeSnapshot]) || ""}
-          footswitches={stomp.board.plugins.slice(0, 3).map((p) => ({
-            name: p.title || p.instance.replace(/^.*\//, ""),
-            on: !p.bypassed,
-          }))}
-          liveAvailable={stomp.mode === "live" && isPiStompMode()}
         />
 
         <EffectSettingsSheet

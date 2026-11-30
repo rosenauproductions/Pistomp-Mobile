@@ -40,7 +40,6 @@ build_with_dpkg_deb() {
   mkdir -p \
     "${stage}/DEBIAN" \
     "${stage}/opt/pistomp-mobile/dist" \
-    "${stage}/opt/pistomp-mobile/screens-builtin" \
     "${stage}/lib/systemd/system" \
     "${stage}/etc/nginx/sites-available"
 
@@ -48,8 +47,6 @@ build_with_dpkg_deb() {
   install -m 755 scripts/pistomp-audio-api.py "${stage}/opt/pistomp-mobile/"
   install -m 755 scripts/jack_vu_meter.py "${stage}/opt/pistomp-mobile/"
   install -m 755 scripts/pistomp-wifi-api.py "${stage}/opt/pistomp-mobile/"
-  install -m 755 scripts/pistomp-screens-api.py "${stage}/opt/pistomp-mobile/"
-  install -m 644 src/screens/builtin/*.pspack.json "${stage}/opt/pistomp-mobile/screens-builtin/"
   install -m 755 scripts/pistomp-poweroff.sh "${stage}/opt/pistomp-mobile/"
   install -m 644 packaging/systemd/*.service "${stage}/lib/systemd/system/"
   install -m 644 packaging/nginx/pistomp-mobile.conf \
