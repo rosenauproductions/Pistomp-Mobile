@@ -1,9 +1,13 @@
 dist /opt/pistomp-mobile/
 scripts/pistomp-audio-api.py /opt/pistomp-mobile/
 scripts/pistomp-wifi-api.py /opt/pistomp-mobile/
+scripts/jack_vu_meter.py /opt/pistomp-mobile/
+scripts/pistomp-screens-api.py /opt/pistomp-mobile/
+src/screens/builtin/*.pspack.json /opt/pistomp-mobile/screens-builtin/
 scripts/pistomp-poweroff.sh /opt/pistomp-mobile/
 packaging/systemd/pistomp-audio-api.service /lib/systemd/system/
 packaging/systemd/pistomp-wifi-api.service /lib/systemd/system/
+packaging/systemd/pistomp-screens-api.service /lib/systemd/system/
 packaging/systemd/pistomp-wifi-mode-apply.service /lib/systemd/system/
 packaging/systemd/pistomp-mobile-poweroff.service /lib/systemd/system/
 packaging/systemd/pistomp-mobile-reboot.service /lib/systemd/system/

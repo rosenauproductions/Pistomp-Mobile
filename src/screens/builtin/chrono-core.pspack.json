@@ -1,0 +1,39 @@
+{
+  "format": "pistomp-screen",
+  "version": 1,
+  "id": "chrono-core",
+  "name": "Chrono Core",
+  "author": "Pistomp-Mobile",
+  "description": "Retro-futuristic time-machine reactor. The core swells with your input, the ring spins faster as you dig in, and arcs fire on every pick attack.",
+  "license": "MIT",
+  "fps": 20,
+  "background": "#0e1014",
+  "style": {
+    "palette": { "background": "#0e1014", "text": "#e8ecf1", "accent": "#ffaa28", "tileOn": "#ffaa28", "tileOff": "#464a52" }
+  },
+  "layers": [
+    { "id": "panel", "label": "Steel panel", "kind": "rect", "x": 6, "y": 30, "w": 308, "h": 166, "fill": "#0a0b0e", "stroke": "#464a52", "strokeWidth": 2, "radius": 10 },
+    { "id": "title", "label": "Pedalboard name", "kind": "text", "x": 10, "y": 6, "text": "{pedalboard}", "size": 16, "color": "#ffaa28", "bold": true, "mono": true },
+    { "id": "snapshot", "label": "Snapshot", "kind": "text", "x": 310, "y": 9, "text": "SNAP: {snapshot}", "size": 10, "color": "#aab0bb", "align": "right", "mono": true },
+    { "id": "outer-ring", "label": "Chase ring", "kind": "ring", "x": 160, "y": 108, "r": 66, "width": 7, "color": "#ffaa28", "dimColor": "#3c2d14", "segments": 24, "gap": 0.55,
+      "glow": { "color": "#ffaa28", "radius": 8 },
+      "animate": [{ "type": "spin", "speed": 40 }],
+      "bind": [{ "source": "in", "target": "speed", "amount": 4 }] },
+    { "id": "contain-1", "label": "Containment ring", "kind": "ring", "x": 160, "y": 108, "r": 54, "width": 2, "color": "#50545c" },
+    { "id": "contain-2", "label": "Inner ring", "kind": "ring", "x": 160, "y": 108, "r": 40, "width": 2, "color": "#373a42" },
+    { "id": "core", "label": "Plasma core", "kind": "core", "x": 160, "y": 108, "r": 20, "color": "#fffadc", "edge": "#3cdcff",
+      "glow": { "color": "#3cdcff", "radius": 16 },
+      "animate": [{ "type": "pulse", "speed": 0.8, "amount": 0.06 }],
+      "bind": [{ "source": "in", "target": "scale", "amount": 1.1 }, { "source": "in", "target": "glow", "amount": 1 }] },
+    { "id": "arcs", "label": "Arcs", "kind": "arcs", "x": 160, "y": 108, "r0": 22, "r1": 52, "color": "#e8fbff", "density": 30,
+      "glow": { "color": "#3cdcff", "radius": 6 },
+      "bind": [{ "source": "onset", "target": "density", "amount": 1.5 }] },
+    { "id": "meter-in", "label": "Input meter", "kind": "meter", "x": 25, "y": 53, "w": 10, "h": 120, "source": "in", "segments": 16, "color": "#3cdcff", "peakColor": "#ff4632", "offColor": "#1e2026" },
+    { "id": "meter-in-label", "kind": "text", "x": 30, "y": 178, "text": "IN", "size": 8, "color": "#969ba5", "align": "center", "mono": true },
+    { "id": "meter-out", "label": "Output meter", "kind": "meter", "x": 285, "y": 53, "w": 10, "h": 120, "source": "out", "segments": 16, "color": "#ffaa28", "peakColor": "#ff4632", "offColor": "#1e2026" },
+    { "id": "meter-out-label", "kind": "text", "x": 290, "y": 178, "text": "OUT", "size": 8, "color": "#969ba5", "align": "center", "mono": true },
+    { "id": "readout", "label": "Charge readout", "kind": "text", "x": 160, "y": 181, "text": "TEMPORAL CHARGE {in%}%", "size": 10, "color": "#ffaa28", "align": "center", "mono": true },
+    { "id": "footswitches", "label": "Footswitches", "kind": "footswitches", "x": 12, "y": 204, "w": 296, "h": 28, "onColor": "#ffaa28", "offColor": "#464a52", "textColor": "#787d87",
+      "glow": { "color": "#ffaa28", "radius": 6 } }
+  ]
+}

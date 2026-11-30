@@ -12,8 +12,12 @@ case "$1" in
     fi
     chmod o+x /home/pistomp /home/pistomp/data 2>/dev/null || true
 
+    mkdir -p /home/pistomp/data/screens/packs 2>/dev/null || true
+    chown -R pistomp:pistomp /home/pistomp/data/screens 2>/dev/null || true
+
     chmod 755 /opt/pistomp-mobile/pistomp-audio-api.py \
       /opt/pistomp-mobile/pistomp-wifi-api.py \
+      /opt/pistomp-mobile/pistomp-screens-api.py \
       /opt/pistomp-mobile/pistomp-poweroff.sh 2>/dev/null || true
 
     if [ -d /etc/nginx/sites-enabled ]; then
@@ -49,6 +53,7 @@ PY
       systemctl daemon-reload || true
       systemctl enable pistomp-audio-api.service \
         pistomp-wifi-api.service \
+        pistomp-screens-api.service \
         pistomp-wifi-mode-apply.service \
         nginx 2>/dev/null || true
       if ! systemctl is-system-running 2>&1 | grep -qi chroot; then
@@ -56,6 +61,8 @@ PY
           || systemctl start pistomp-audio-api.service 2>/dev/null || true
         systemctl restart pistomp-wifi-api.service 2>/dev/null \
           || systemctl start pistomp-wifi-api.service 2>/dev/null || true
+        systemctl restart pistomp-screens-api.service 2>/dev/null \
+          || systemctl start pistomp-screens-api.service 2>/dev/null || true
         if command -v nginx >/dev/null 2>&1; then
           if nginx -t 2>/dev/null; then
             systemctl start nginx 2>/dev/null || systemctl restart nginx 2>/dev/null || true

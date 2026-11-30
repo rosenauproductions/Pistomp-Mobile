@@ -58,6 +58,11 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/pistomp\/audio/, ""),
       },
+      "/pistomp/screens": {
+        target: "http://127.0.0.1:8768",
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/pistomp\/screens/, ""),
+      },
       "/websocket": {
         target: modApi,
         ws: true,

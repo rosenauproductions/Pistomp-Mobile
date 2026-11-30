@@ -80,7 +80,7 @@ verify_install() {
   fi
   echo "OK    ${base}/  (app)"
   local name path
-  for pair in "MOD-UI|/pedalboard/current" "audio API|/pistomp/audio/peaks" "wifi API|/pistomp/wifi/status"; do
+  for pair in "MOD-UI|/pedalboard/current" "audio API|/pistomp/audio/peaks" "wifi API|/pistomp/wifi/status" "screens API|/pistomp/screens/health"; do
     name="${pair%%|*}"; path="${pair#*|}"
     code="$(curl -s -o /dev/null -m 5 -w '%{http_code}' "${base}${path}" || true)"
     if [[ "${code}" == "200" ]]; then
@@ -108,7 +108,9 @@ try_deb_install() {
     if [[ "${SCRIPT_DIR}/dist/index.html" -nt "${deb}" ]] \
       || [[ "${SCRIPT_DIR}/scripts/pistomp-wifi-api.py" -nt "${deb}" ]] \
       || [[ "${SCRIPT_DIR}/scripts/pistomp-audio-api.py" -nt "${deb}" ]] \
-      || [[ "${SCRIPT_DIR}/scripts/jack_vu_meter.py" -nt "${deb}" ]]; then
+      || [[ "${SCRIPT_DIR}/scripts/jack_vu_meter.py" -nt "${deb}" ]] \
+      || [[ "${SCRIPT_DIR}/scripts/pistomp-screens-api.py" -nt "${deb}" ]] \
+      || [[ -n "$(find "${SCRIPT_DIR}/src/screens/builtin" -name '*.pspack.json' -newer "${deb}" 2>/dev/null)" ]]; then
       echo "Source newer than $(basename "${deb}") — rebuilding .deb..."
       bash "${SCRIPT_DIR}/scripts/build-deb.sh"
       deb="$(find_deb || true)"
@@ -233,11 +235,16 @@ EOF
   install -m 755 scripts/pistomp-audio-api.py "${INSTALL_DIR}/pistomp-audio-api.py"
   install -m 755 scripts/jack_vu_meter.py "${INSTALL_DIR}/jack_vu_meter.py"
   install -m 755 scripts/pistomp-wifi-api.py "${INSTALL_DIR}/pistomp-wifi-api.py"
+  install -m 755 scripts/pistomp-screens-api.py "${INSTALL_DIR}/pistomp-screens-api.py"
+  install -d "${INSTALL_DIR}/screens-builtin"
+  install -m 644 src/screens/builtin/*.pspack.json "${INSTALL_DIR}/screens-builtin/"
   install -m 755 scripts/pistomp-poweroff.sh "${INSTALL_DIR}/pistomp-poweroff.sh"
   install -m 644 "${PACKAGING}/systemd/pistomp-audio-api.service" \
     /etc/systemd/system/pistomp-audio-api.service
   install -m 644 "${PACKAGING}/systemd/pistomp-wifi-api.service" \
     /etc/systemd/system/pistomp-wifi-api.service
+  install -m 644 "${PACKAGING}/systemd/pistomp-screens-api.service" \
+    /etc/systemd/system/pistomp-screens-api.service
   install -m 644 "${PACKAGING}/systemd/pistomp-wifi-mode-apply.service" \
     /etc/systemd/system/pistomp-wifi-mode-apply.service
   install -m 644 "${PACKAGING}/systemd/pistomp-mobile-poweroff.service" \
@@ -247,6 +254,8 @@ EOF
 
   mkdir -p /home/pistomp/data
   chmod 775 /home/pistomp/data 2>/dev/null || true
+  mkdir -p /home/pistomp/data/screens/packs
+  chown -R pistomp:pistomp /home/pistomp/data/screens 2>/dev/null || true
   mkdir -p /boot/firmware/pistomp-mobile
   chmod 755 /boot/firmware/pistomp-mobile 2>/dev/null || true
   if [[ -f /home/pistomp/data/last.json ]]; then
@@ -267,14 +276,17 @@ EOF
     echo "Note: overlayroot-chroot — systemd start/reload skipped (runs after reboot)."
     systemctl enable pistomp-audio-api.service 2>/dev/null || true
     systemctl enable pistomp-wifi-api.service 2>/dev/null || true
+    systemctl enable pistomp-screens-api.service 2>/dev/null || true
     systemctl enable pistomp-wifi-mode-apply.service 2>/dev/null || true
   else
     systemctl daemon-reload
     systemctl enable pistomp-audio-api.service
     systemctl enable pistomp-wifi-api.service
+    systemctl enable pistomp-screens-api.service
     systemctl enable pistomp-wifi-mode-apply.service
     systemctl restart pistomp-audio-api.service || systemctl start pistomp-audio-api.service
     systemctl restart pistomp-wifi-api.service || systemctl start pistomp-wifi-api.service
+    systemctl restart pistomp-screens-api.service || systemctl start pistomp-screens-api.service
   fi
 
   nginx -t
